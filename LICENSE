@@ -1,0 +1,85 @@
+Requiem Source-Available License
+Version 1.0
+
+Copyright (c) 2026 Marvin Witt. All rights reserved.
+
+1. DEFINITIONS
+
+"Software" means the Requiem source code, assets, documentation, build
+scripts, and any other files in this repository, in source or binary form.
+
+"Licensor" means Marvin Witt.
+
+"You" means the individual or entity exercising permissions under this
+license.
+
+"Non-Commercial Purpose" means personal use, education, research, evaluation,
+and hobby projects, not intended for or directed toward commercial advantage
+or monetary compensation.
+
+2. GRANT OF PERMISSION
+
+Subject to the terms of this license, the Licensor grants You a non-exclusive,
+non-transferable, revocable, worldwide, royalty-free license to:
+
+  a. View and read the source code of the Software.
+  b. Download, compile, and run the Software for Your own Non-Commercial
+     Purposes.
+  c. Modify the Software for Your own private Non-Commercial Purposes.
+
+3. RESTRICTIONS
+
+Except as expressly permitted in section 2, You may not:
+
+  a. Redistribute, publish, sublicense, sell, lease, or otherwise make the
+     Software, or any modified version of it, available to third parties in
+     source or binary form, on any platform and by any means. This includes
+     public forks, mirrors, re-uploads, releases, and compiled builds.
+  b. Use the Software, or any part of it, for any commercial purpose,
+     including offering it as a product, service, or hosted offering, or
+     including it in a product or service that is sold or monetized.
+  c. Use the Software, or any part of it, to develop, train, or improve a
+     competing product or a substantially similar client.
+  d. Remove or alter any copyright, license, or attribution notice.
+  e. Use the name "Requiem", its logos, or its branding to endorse or promote
+     any other product or any modified version of the Software.
+  f. Use the Software to violate any applicable law or the terms of service of
+     any third-party platform or service, or to harm, harass, or deceive
+     other users.
+
+4. THIRD-PARTY COMPONENTS
+
+The Software includes or depends on third-party components, including those
+in the vendor directory and in Cargo dependencies. Those components remain
+under their own licenses, which are not changed by this license.
+
+5. COMMERCIAL LICENSING AND TAKING OVER THE PROJECT
+
+Commercial use, redistribution, and continuing or taking over development of
+the Software are available only under a separate written agreement with the
+Licensor. If You are interested, contact the Licensor through the GitHub
+profile at https://github.com/NurMarvin.
+
+6. TERMINATION
+
+This license terminates automatically if You breach any of its terms. On
+termination You must stop using the Software and delete all copies in Your
+possession. Sections 4, 6, 7, and 8 survive termination.
+
+7. NO WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+8. LIMITATION OF LIABILITY
+
+IN NO EVENT SHALL THE LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
+
+9. NOT AFFILIATED
+
+Requiem is an independent project. It is not affiliated with, endorsed by, or
+sponsored by any third-party platform it may interoperate with.
