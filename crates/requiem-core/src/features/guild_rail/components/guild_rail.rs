@@ -12,7 +12,8 @@ use requiem_ui::components::TextVariant;
 use requiem_ui::components::{ButtonVariant, TooltipPosition};
 use requiem_ui::paint as requiem_ui_paint;
 use requiem_ui::widget::primitives::ImageWidget;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::mem;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -21,12 +22,13 @@ use requiem_ui::components::{
     number_badge, scroll_view, tooltip,
 };
 use requiem_ui::node::Node;
-use requiem_ui::signal::Signal;
+use requiem_ui::signal::{Signal, create_effect};
+use requiem_ui::timer;
 use requiem_ui::style::ComputedStyle;
 use requiem_ui::widget::anim::FloatTransition;
 use requiem_ui::widget::primitives::AvatarShape;
 use requiem_ui::widget::{AbsoluteRect, Widget, WidgetId, WidgetTree};
-use skia_safe::{Canvas, Color, Paint, Point, RRect, Rect};
+use skia_safe::{Canvas, Color, Image, Paint, Point, RRect, Rect};
 
 use crate::config::BackendConfig;
 use crate::images::ImageCache;
@@ -36,15 +38,74 @@ use crate::state::{AppState, GuildFolder, RailEntry};
 use crate::ui::{Fonts, TEXT_DEFAULT};
 use requiem_ui::icons::{CIRCLE_PLUS, CLYDE, COMPASS, FOLDER, VOICE_NORMAL};
 
-#[allow(clippy::too_many_arguments)]
-pub fn icons_loading(state: &AppState, images: &ImageCache, backend: &BackendConfig) -> bool {
-    state.guilds.list.get().iter().any(|guild| {
-        let Some(hash) = guild.icon.as_deref() else {
-            return false;
+fn live_icon(
+    images: &ImageCache,
+    tick: &Signal<u64>,
+    url: Option<String>,
+    slot: &'static str,
+    wrap_ready: bool,
+    build: Rc<dyn Fn(Option<Image>) -> Node>,
+) -> Node {
+    let resolve: Rc<dyn Fn() -> Option<Image>> = {
+        let (images, url) = (images.clone(), url.clone());
+        Rc::new(move || url.as_deref().and_then(|url| images.get_or_decode_image(url)))
+    };
+    let image = resolve();
+    if image.is_some() || url.is_none() {
+        let node = build(image);
+        return if wrap_ready {
+            div().class(slot).child(node)
+        } else {
+            node
         };
-        let url = backend.guild_icon_url(guild.id, hash);
-        images.get_or_decode_image(&url).is_none() && images.is_loading(&url)
+    }
+    let loaded = Signal::new(false);
+    let slot_node = {
+        let (loaded, resolve) = (loaded.clone(), resolve.clone());
+        Node::reactive(move || {
+            let _ = loaded.get();
+            build(resolve())
+        })
+        .class(slot)
+    };
+    let tick = tick.clone();
+    slot_node.on_mount(move |tree, id| {
+        let (resolve, tick, loaded) = (resolve.clone(), tick.clone(), loaded.clone());
+        let queued = Cell::new(false);
+        let effect = create_effect(
+            move |_| {
+                if loaded.peek() || queued.get() {
+                    return;
+                }
+                let _ = tick.get();
+                if resolve().is_some() {
+                    queued.set(true);
+                    mark_ready(loaded.clone());
+                }
+            },
+            tree,
+        );
+        tree.attach_effect(id, effect);
     })
+}
+
+const READY_BATCH: Duration = Duration::from_millis(150);
+
+thread_local! {
+    static READY_ICONS: RefCell<Vec<Signal<bool>>> = const { RefCell::new(Vec::new()) };
+    static READY_FLUSH_PENDING: Cell<bool> = const { Cell::new(false) };
+}
+
+fn mark_ready(loaded: Signal<bool>) {
+    READY_ICONS.with(|ready| ready.borrow_mut().push(loaded));
+    if !READY_FLUSH_PENDING.with(|pending| pending.replace(true)) {
+        timer::set_timeout(READY_BATCH, || {
+            READY_FLUSH_PENDING.with(|pending| pending.set(false));
+            for loaded in READY_ICONS.with(|ready| mem::take(&mut *ready.borrow_mut())) {
+                loaded.set(true);
+            }
+        });
+    }
 }
 
 pub fn build(
@@ -57,6 +118,7 @@ pub fn build(
     backend: &BackendConfig,
     on_select_channel: &Rc<dyn Fn(Id<ChannelMarker>)>,
     on_open_home: &Rc<dyn Fn()>,
+    tick: &Signal<u64>,
 ) {
     let rail = scroll_view().class(guild_rail::GUILD_RAIL);
     let rail_id = tree.mount(parent, rail);
@@ -109,6 +171,7 @@ pub fn build(
                 &guild,
                 selected_guild_id,
                 on_select_channel,
+                tick,
             ),
             RailEntry::Folder { folder, guilds } => folder_group(
                 state,
@@ -119,6 +182,7 @@ pub fn build(
                 &guilds,
                 selected_guild_id,
                 on_select_channel,
+                tick,
             ),
         };
         tree.mount(rail_id, node);
@@ -158,44 +222,46 @@ fn guild_item(
     guild: &Guild,
     selected_guild_id: Option<Id<GuildMarker>>,
     on_select_channel: &Rc<dyn Fn(Id<ChannelMarker>)>,
+    tick: &Signal<u64>,
 ) -> Node {
-    let image = guild.icon.as_deref().and_then(|hash| {
-        let url = backend.guild_icon_url(guild.id, hash);
-        images.get_or_decode_image(&url)
-    });
-
+    let url = guild
+        .icon
+        .as_deref()
+        .map(|hash| backend.guild_icon_url(guild.id, hash));
     let selected = selected_guild_id == Some(guild.id);
-
-    let icon_node = match image {
-        Some(image) => avatar(AvatarProps {
-            image: Some(image),
-            fallback_initial: guild::acronym(&guild.name),
-            fallback_background: BRAND,
-            typeface: Some(fonts.typeface.clone()),
-            shape: AvatarShape::Squircle,
-            status_cutout: None,
-            fallback_icon: None,
-            image_binding: None,
-        })
-        .class(guild_rail::GUILD_ICON),
-        None => {
-            let mut tile = div()
-                .class(guild_rail::GUILD_FALLBACK)
-                .child(
-                    TextProps::styled(
-                        guild::acronym(&guild.name),
-                        TextVariant::TEXT_MD_MEDIUM,
-                    )
-                    .color(TEXT_DEFAULT)
-                    .build()
-                    .class(guild_rail::GUILD_FALLBACK_TEXT),
+    let (initial, typeface) = (guild::acronym(&guild.name), fonts.typeface.clone());
+    let icon_node = live_icon(
+        images,
+        tick,
+        url,
+        guild_rail::GUILD_ICON,
+        false,
+        Rc::new(move |image| match image {
+            Some(image) => avatar(AvatarProps {
+                image: Some(image),
+                fallback_initial: initial.clone(),
+                fallback_background: BRAND,
+                typeface: Some(typeface.clone()),
+                shape: AvatarShape::Squircle,
+                status_cutout: None,
+                fallback_icon: None,
+                image_binding: None,
+            })
+            .class(guild_rail::GUILD_ICON),
+            None => {
+                let mut tile = div().class(guild_rail::GUILD_FALLBACK).child(
+                    TextProps::styled(initial.clone(), TextVariant::TEXT_MD_MEDIUM)
+                        .color(TEXT_DEFAULT)
+                        .build()
+                        .class(guild_rail::GUILD_FALLBACK_TEXT),
                 );
-            if selected {
-                tile = tile.class(guild_rail::GUILD_FALLBACK_SELECTED);
+                if selected {
+                    tile = tile.class(guild_rail::GUILD_FALLBACK_SELECTED);
+                }
+                tile
             }
-            tile
-        }
-    };
+        }),
+    );
     let on_click = open_guild(state, guild.id, on_select_channel);
     let guild_pings: Rc<dyn Fn() -> u32> = {
         let badge = state.read_states.guild_badge(guild.id);
@@ -272,6 +338,7 @@ fn folder_group(
     guilds: &[Guild],
     selected_guild_id: Option<Id<GuildMarker>>,
     on_select_channel: &Rc<dyn Fn(Id<ChannelMarker>)>,
+    tick: &Signal<u64>,
 ) -> Node {
     let Some(id) = folder.id else {
         return div();
@@ -297,27 +364,33 @@ fn folder_group(
         .iter()
         .take(FOLDER_MINI_ICONS)
         .map(|guild| {
-            let image = guild.icon.as_deref().and_then(|hash| {
-                images.get_or_decode_image(&backend.guild_icon_url(guild.id, hash))
-            });
-            match image {
-                Some(image) => Node::new(
-                    "div",
-                    ImageWidget::new(Some(image)),
-                )
-                .class(cls::FOLDER_MINI),
-                None => div()
-                    .class(cls::FOLDER_MINI)
-                    .class(cls::FOLDER_MINI_EMPTY)
-                    .child(
-                        TextProps::new(guild::acronym(&guild.name), 10.0_f32)
-                            .line_height(20.0_f32)
-                            .color(TEXT_DEFAULT)
-                            .center(true)
-                            .build()
-                            .class(cls::FOLDER_MINI_TEXT),
-                    ),
-            }
+            let url = guild
+                .icon
+                .as_deref()
+                .map(|hash| backend.guild_icon_url(guild.id, hash));
+            let initial = guild::acronym(&guild.name);
+            live_icon(
+                images,
+                tick,
+                url,
+                cls::FOLDER_MINI,
+                true,
+                Rc::new(move |image| match image {
+                    Some(image) => Node::new("div", ImageWidget::new(Some(image)))
+                        .style("width: 100%; height: 100%"),
+                    None => div()
+                        .class(cls::FOLDER_MINI_EMPTY)
+                        .style("width: 100%; height: 100%")
+                        .child(
+                            TextProps::new(initial.clone(), 10.0_f32)
+                                .line_height(20.0_f32)
+                                .color(TEXT_DEFAULT)
+                                .center(true)
+                                .build()
+                                .class(cls::FOLDER_MINI_TEXT),
+                        ),
+                }),
+            )
         })
         .collect();
     let mut preview = div().class(cls::FOLDER_TILE).children(mini);
@@ -355,7 +428,7 @@ fn folder_group(
             backend.clone(),
             fonts.clone(),
         );
-        let (guilds, on_select) = (guilds.to_vec(), on_select_channel.clone());
+        let (guilds, on_select, tick) = (guilds.to_vec(), on_select_channel.clone(), tick.clone());
         Node::reactive(move || {
             div()
                 .class(cls::FOLDER_LIST)
@@ -372,6 +445,7 @@ fn folder_group(
                                 guild,
                                 selected_guild_id,
                                 &on_select,
+                                &tick,
                             )
                         })
                         .collect::<Vec<_>>(),
@@ -743,6 +817,7 @@ mod tests {
             &backend,
             &on_select,
             &on_home,
+            &Signal::new(0),
         );
         relayout(&mut tree, &theme());
         // The runtime has to outlive the images it decodes for.

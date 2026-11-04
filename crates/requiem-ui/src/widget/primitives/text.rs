@@ -167,6 +167,10 @@ impl TextWidget {
         self
     }
 
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
     pub fn set_text(&mut self, text: impl Into<String>) {
         self.text = text.into();
         self.cache.borrow_mut().clear();

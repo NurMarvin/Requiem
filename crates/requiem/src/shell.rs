@@ -59,7 +59,9 @@ use requiem_core::ui;
 use requiem_core::utils::prefs;
 use requiem_ui::components::{div, toast};
 use requiem_ui::signal;
+use requiem_ui::timer;
 use requiem_ui::widget::anim::ToggleState;
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -180,6 +182,49 @@ struct MountEnv<'a> {
     signals: &'a RootSignals,
 }
 
+const SETTLE_WINDOW: Duration = Duration::from_millis(250);
+
+fn settled<T: Clone + PartialEq + 'static>(
+    tree: &mut WidgetTree,
+    tick: signal::Signal<u64>,
+    probe: impl Fn() -> (T, bool) + 'static,
+) -> (signal::Signal<T>, signal::Effect) {
+    let probe = Rc::new(probe);
+    let current = signal::Signal::new(probe().0);
+    let write = current.clone();
+    let last_write = Rc::new(Cell::new(Instant::now()));
+    let trailing = Rc::new(Cell::new(false));
+    let effect = signal::create_effect(
+        move |_| {
+            let (value, loading) = probe();
+            if loading {
+                let _ = tick.get();
+            }
+            if write.peek() == value {
+                return;
+            }
+            let since = last_write.get().elapsed();
+            if !loading || since >= SETTLE_WINDOW {
+                last_write.set(Instant::now());
+                write.set(value);
+            } else if !trailing.replace(true) {
+                let (probe, write, last_write, trailing) =
+                    (probe.clone(), write.clone(), last_write.clone(), trailing.clone());
+                timer::set_timeout(SETTLE_WINDOW - since, move || {
+                    trailing.set(false);
+                    let (value, _) = signal::untrack(|| probe());
+                    if write.peek() != value {
+                        last_write.set(Instant::now());
+                        write.set(value);
+                    }
+                });
+            }
+        },
+        tree,
+    );
+    (current, effect)
+}
+
 fn mount_guild_rail(
     tree: &mut WidgetTree,
     parent: WidgetId,
@@ -194,14 +239,8 @@ fn mount_guild_rail(
     section(tree, parent, move || {
         let selected_channel = guild_rail_signals.selected_channel.get();
         let selected_guild_id = resolve_selected_guild(&guild_rail_state, selected_channel);
-        if guild_rail::icons_loading(
-            &guild_rail_state,
-            &borrow_images(&guild_rail_ctx.images),
-            &guild_rail_ctx.backend,
-        ) {
-            let _ = guild_rail_signals.global_tick.get();
-        }
         let mut section_tree = WidgetTree::new(Box::new(BoxWidget), ComputedStyle::default());
+        section_tree.defer_mount_hooks = true;
         let inner_root = section_tree.root;
         guild_rail::build(
             &mut section_tree,
@@ -213,6 +252,7 @@ fn mount_guild_rail(
             &guild_rail_ctx.backend,
             &guild_rail_signals.on_select_channel,
             &open_home(&guild_rail_state, &guild_rail_signals),
+            &guild_rail_signals.global_tick,
         );
         detach_only_child(section_tree, inner_root)
     })
@@ -281,14 +321,16 @@ fn mount_user_panel(
     let user_panel_state = state.clone();
     let user_panel_ctx = ctx.clone();
     let user_panel_signals = signals.clone();
-    section(tree, parent, move || {
-        if own_avatar_pending(
-            &user_panel_state,
-            &borrow_images(&user_panel_ctx.images),
-            &user_panel_ctx.backend,
-        ) {
-            let _ = user_panel_signals.global_tick.get();
+    let (avatar, avatar_effect) = settled(tree, user_panel_signals.global_tick.clone(), {
+        let (state, ctx) = (user_panel_state.clone(), user_panel_ctx.clone());
+        move || {
+            let pending = own_avatar_pending(&state, &borrow_images(&ctx.images), &ctx.backend);
+            (!pending, pending)
         }
+    });
+    section(tree, parent, move || {
+        let _ = &avatar_effect;
+        let _ = avatar.get();
         let mut section_tree = WidgetTree::new(Box::new(BoxWidget), ComputedStyle::default());
         let inner_root = section_tree.root;
         user_panel::build(
@@ -577,6 +619,7 @@ fn mount_message_list(
             );
         }
         let mut section_tree = WidgetTree::new(Box::new(BoxWidget), ComputedStyle::default());
+        section_tree.defer_mount_hooks = true;
         let inner_root = section_tree.root;
         ui_message_list::build(
             &mut section_tree,

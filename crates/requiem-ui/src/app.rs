@@ -1626,6 +1626,8 @@ impl<T: 'static> AppHandler<T> {
                 true
             }
         });
+        let carried_regions = mem::take(&mut self.pending_regions);
+        let carried_wake_regions = mem::take(&mut self.wake_regions);
         let skia = self
             .skia
             .as_mut()
@@ -1635,6 +1637,8 @@ impl<T: 'static> AppHandler<T> {
             || now < self.full_repaint_until
             || cache_was_reset;
         if !full && due_regions.is_empty() {
+            self.pending_regions = carried_regions;
+            self.wake_regions = carried_wake_regions;
             self.presented_last_frame = false;
             return;
         }
@@ -1669,8 +1673,19 @@ impl<T: 'static> AppHandler<T> {
             self.force_full_repaint = true;
         }
 
-        self.pending_regions = animation.regions;
-        self.wake_regions = animation.wake_regions;
+        let untouched = |rect: &skia_safe::IRect| {
+            !full && !due_regions.iter().any(|due| skia_safe::IRect::intersects(due, rect))
+        };
+        self.pending_regions = carried_regions
+            .into_iter()
+            .filter(|(rect, _)| untouched(rect))
+            .chain(animation.regions)
+            .collect();
+        self.wake_regions = carried_wake_regions
+            .into_iter()
+            .filter(untouched)
+            .chain(animation.wake_regions)
+            .collect();
 
         skia.blit_frame_cache();
         if inspect::has_highlight() {

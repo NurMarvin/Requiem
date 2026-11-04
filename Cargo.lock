@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "Inflector"
+version = "0.11.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe438c63458706e03479442743baae6c88256498e6431708f6dfc520a26515d3"
+
+[[package]]
 name = "ab_glyph"
 version = "0.2.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7279,6 +7285,7 @@ dependencies = [
  "requiem-h3",
  "requiem-i18n",
  "requiem-plugin-host",
+ "requiem-tsx",
  "requiem-ui",
  "requiem-updater",
  "resvg",
@@ -7288,6 +7295,8 @@ dependencies = [
  "skia-safe",
  "socket2",
  "sonora",
+ "specta",
+ "specta-typescript",
  "symphonia",
  "sys-locale",
  "taffy",
@@ -7369,6 +7378,7 @@ version = "0.1.0"
 dependencies = [
  "fluent-bundle",
  "fluent-langneg",
+ "fluent-syntax",
  "log",
  "unic-langid",
 ]
@@ -7390,6 +7400,26 @@ dependencies = [
  "toml 0.9.12+spec-1.1.0",
  "wasmtime",
  "wasmtime-wasi",
+]
+
+[[package]]
+name = "requiem-tsx"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_parser",
+ "oxc_span",
+ "requiem-i18n",
+ "requiem-ui",
+ "serde",
+ "serde_json",
+ "skia-safe",
+ "specta",
+ "specta-serde",
+ "specta-typescript",
+ "taffy",
 ]
 
 [[package]]
@@ -8714,6 +8744,47 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 6.2.2",
+]
+
+[[package]]
+name = "specta"
+version = "2.0.0-rc.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "81633014710ece1c7e8ac99e1bc9ad8d4339a2ccbae89ca2aa1095d4262c86b8"
+dependencies = [
+ "rustc_version",
+ "specta-macros",
+]
+
+[[package]]
+name = "specta-macros"
+version = "2.0.0-rc.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fe882a75f48f76ac091ca2c5aaad7abd4dfdedf649c08e865bb0d62b5a2cb92"
+dependencies = [
+ "Inflector",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "specta-serde"
+version = "0.0.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a75ee5142f81ca1e0046b16c09d0f5a36c75884802da3f0281f78bfe221e559"
+dependencies = [
+ "specta",
+ "specta-macros",
+]
+
+[[package]]
+name = "specta-typescript"
+version = "0.0.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a113bb506b00463cfb54c5819e55ec081bc7d52ef463d7726181e9073cd473a"
+dependencies = [
+ "specta",
 ]
 
 [[package]]

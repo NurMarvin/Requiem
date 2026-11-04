@@ -53,6 +53,23 @@ pub fn process_crate(manifest_dir: &str, out_dir: &str) {
         .expect("requiem-css: failed to write bundled.css");
     fs::write(out_dir.join("css_classes.rs"), generate_rust(&modules))
         .expect("requiem-css: failed to write css_classes.rs");
+    fs::write(out_dir.join("css_modules.json"), generate_json(&modules))
+        .expect("requiem-css: failed to write css_modules.json");
+}
+
+fn generate_json(modules: &BTreeMap<String, BTreeMap<String, String>>) -> String {
+    let quote = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
+    let stems: Vec<String> = modules
+        .iter()
+        .map(|(stem, classes)| {
+            let entries: Vec<String> = classes
+                .iter()
+                .map(|(local, hashed)| format!("{}:{}", quote(local), quote(hashed)))
+                .collect();
+            format!("{}:{{{}}}", quote(stem), entries.join(","))
+        })
+        .collect();
+    format!("{{{}}}", stems.join(","))
 }
 
 fn rel_path_str(path: &Path, manifest_dir: &str) -> String {

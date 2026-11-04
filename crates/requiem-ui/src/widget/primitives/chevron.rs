@@ -47,6 +47,13 @@ impl ChevronWidget {
             identity: None,
         }
     }
+
+    pub fn set_open(&mut self, open: bool) {
+        if open && !self.open {
+            self.opened_at = Instant::now();
+        }
+        self.open = open;
+    }
 }
 
 impl Drop for ChevronWidget {

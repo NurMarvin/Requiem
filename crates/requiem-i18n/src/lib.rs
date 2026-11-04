@@ -5,6 +5,10 @@ use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentArgs, FluentResource, FluentValue};
 use unic_langid::LanguageIdentifier;
 
+mod catalog;
+
+pub use catalog::{Arg, ArgKind, Message, catalog, message};
+
 pub const FALLBACK: &str = "en-US";
 
 include!(concat!(env!("OUT_DIR"), "/locales.rs"));

@@ -624,6 +624,23 @@ pub fn last_activity_ms(state: &state::AppState, thread: &Channel) -> i64 {
         .unwrap_or_else(|| thread.id.created_at_millis())
 }
 
+pub fn archived_activity_ms(state: &state::AppState, thread: &Channel) -> i64 {
+    state
+        .read_states
+        .last_message_id(thread.id)
+        .or(thread.last_message_id.map(|id| id.get()))
+        .map(|id| ((id >> 22) as i64) + id::DISCORD_EPOCH_MS)
+        .or_else(|| {
+            thread
+                .thread_metadata
+                .as_ref()
+                .and_then(|metadata| metadata.archive_timestamp.as_deref())
+                .and_then(|time| chrono::DateTime::parse_from_rfc3339(time).ok())
+                .map(|time| time.timestamp_millis())
+        })
+        .unwrap_or_else(|| time::now_ms() as i64)
+}
+
 /// Discord's short relative time ("5m ago", "3d ago").
 pub fn ago(unix_ms: i64) -> String {
     let seconds = (time::now_ms() as i64 - unix_ms).max(0) / 1000;

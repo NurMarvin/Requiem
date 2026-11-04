@@ -59,7 +59,10 @@ requiem-i18n = { workspace = true }
 iana-time-zone.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 sys-locale.workspace = true
+requiem-tsx = { workspace = true }
 requiem-ui = { workspace = true }
+specta = { workspace = true, features = ["derive"] }
+specta-typescript = { workspace = true }
 tree-sitter.workspace = true
 tree-sitter-rust.workspace = true
 tree-sitter-javascript.workspace = true

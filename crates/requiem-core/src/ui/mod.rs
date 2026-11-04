@@ -579,6 +579,7 @@ pub fn detach(tree: &mut WidgetTree, id: WidgetId) -> node::Node {
         context_menu,
         retain: tree.nodes[id].retain,
         focus_ring_host: tree.nodes[id].focus_ring_host,
+        mount_hook: tree.nodes[id].mount_hook.take(),
     }
 }
 

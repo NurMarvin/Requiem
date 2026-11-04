@@ -9,6 +9,7 @@ members = [
     "crates/requiem-asset-build",
     "crates/requiem-emoji",
     "crates/requiem-ui",
+    "crates/requiem-tsx",
     "crates/requiem-core",
     "crates/requiem",
     "crates/requiem-plugin-host",
@@ -67,6 +68,7 @@ requiem-h3 = { path = "crates/requiem-h3" }
 requiem-i18n = { path = "crates/requiem-i18n" }
 requiem-icons = { path = "crates/requiem-icons" }
 requiem-plugin-host = { path = "crates/requiem-plugin-host" }
+requiem-tsx = { path = "crates/requiem-tsx" }
 requiem-ui = { path = "crates/requiem-ui" }
 requiem-update = { path = "crates/requiem-update" }
 requiem-updater = { path = "crates/requiem-updater" }
@@ -101,6 +103,7 @@ wuff = "0.2.9"
 emojis = "0.9.0"
 fluent-bundle = "0.16.0"
 fluent-langneg = "0.13.1"
+fluent-syntax = "0.12.0"
 sys-locale = "0.3.2"
 tree-sitter = "0.27.1"
 tree-sitter-bash = "0.25.1"
@@ -183,6 +186,9 @@ percent-encoding = "2.3.2"
 rusqlite = "0.37.0"
 serde = "1.0.228"
 serde_json = "1.0.150"
+specta = "=2.0.0-rc.27"
+specta-serde = "=0.0.14"
+specta-typescript = "=0.0.14"
 toml = "0.9"
 uuid = "1.24.0"
 

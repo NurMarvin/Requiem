@@ -263,6 +263,7 @@ pub struct WidgetNode {
     pub retain: Option<Retain>,
 
     pub focus_ring_host: bool,
+    pub mount_hook: Option<node::MountHook>,
 }
 
 impl WidgetNode {
@@ -299,6 +300,7 @@ impl WidgetNode {
             context_menu: None,
             retain: None,
             focus_ring_host: false,
+            mount_hook: None,
         }
     }
 }
@@ -308,6 +310,8 @@ pub struct WidgetTree {
     pub root: WidgetId,
 
     pub focused: Option<WidgetId>,
+
+    pub defer_mount_hooks: bool,
 
     pub focus_scope: Option<WidgetId>,
 
@@ -359,6 +363,7 @@ impl WidgetTree {
             interactive_changed: Vec::new(),
             retained_pool: HashMap::new(),
             has_retained: false,
+            defer_mount_hooks: false,
             layout_dirty: true,
             last_layout_space: None,
             pointer_capture: None,
@@ -517,6 +522,7 @@ impl WidgetTree {
     }
 
     pub fn mount(&mut self, parent: WidgetId, node: Node) -> WidgetId {
+        let mount_hook = node.mount_hook;
         let id = self.add_child(parent, node.tag, node.widget, ComputedStyle::default());
         self.nodes[id].classes = node.classes;
         self.nodes[id].dom_id = node.dom_id;
@@ -563,6 +569,13 @@ impl WidgetTree {
                 self.mount_child(id, child);
             }
         }
+        if let Some(hook) = mount_hook {
+            if self.defer_mount_hooks {
+                self.nodes[id].mount_hook = Some(hook);
+            } else {
+                hook(self, id);
+            }
+        }
         id
     }
 
@@ -574,6 +587,12 @@ impl WidgetTree {
             .unwrap_or_else(|| node.classes.join(" "));
         if !identity.is_empty() {
             node.widget.identify(&identity);
+        }
+    }
+
+    pub fn attach_effect(&mut self, id: WidgetId, effect: Effect) {
+        if let Some(node) = self.nodes.get_mut(id) {
+            node.effects.push(effect);
         }
     }
 
@@ -731,6 +750,7 @@ impl WidgetTree {
     }
 
     pub fn mount_at(&mut self, parent: WidgetId, index: usize, node: Node) -> WidgetId {
+        let mount_hook = node.mount_hook;
         let id = self.add_child_at(
             parent,
             index,
@@ -781,6 +801,13 @@ impl WidgetTree {
         } else {
             for child in node.children {
                 self.mount_child(id, child);
+            }
+        }
+        if let Some(hook) = mount_hook {
+            if self.defer_mount_hooks {
+                self.nodes[id].mount_hook = Some(hook);
+            } else {
+                hook(self, id);
             }
         }
         id

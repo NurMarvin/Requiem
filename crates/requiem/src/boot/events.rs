@@ -19,6 +19,9 @@ use std::path::PathBuf;
 use requiem_ui::components::toast;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::{Duration, Instant};
+use requiem_ui::signal::Signal;
+use requiem_ui::timer;
 use requiem::shell;
 use requiem_core::gateway::events::GatewayEvent;
 use requiem_core::images::ImageCache;
@@ -33,6 +36,34 @@ use requiem_ui::event::UiEvent;
 use requiem_ui::widget::WidgetTree;
 
 use crate::{notify_incoming_message, restore_composer_text, ActiveSession, AppEvent};
+
+const TICK_WINDOW: Duration = Duration::from_millis(60);
+
+thread_local! {
+    static LAST_TICK: Cell<Option<Instant>> = const { Cell::new(None) };
+    static TICK_TRAILING: Cell<bool> = const { Cell::new(false) };
+}
+
+fn bump_tick(tick: &Signal<u64>) {
+    let now = Instant::now();
+    let since = LAST_TICK.with(|last| last.get()).map(|at| now.duration_since(at));
+    match since {
+        Some(elapsed) if elapsed < TICK_WINDOW => {
+            if !TICK_TRAILING.with(|pending| pending.replace(true)) {
+                let tick = tick.clone();
+                timer::set_timeout(TICK_WINDOW - elapsed, move || {
+                    TICK_TRAILING.with(|pending| pending.set(false));
+                    LAST_TICK.with(|last| last.set(Some(Instant::now())));
+                    tick.update(|n| *n += 1);
+                });
+            }
+        }
+        _ => {
+            LAST_TICK.with(|last| last.set(Some(now)));
+            tick.update(|n| *n += 1);
+        }
+    }
+}
 
 /// Handles the events other threads post to the UI thread through the event-loop proxy.
 pub(crate) struct EventHandler {
@@ -195,7 +226,7 @@ impl EventHandler {
         let global_tick = &self.signals.global_tick;
         let selected_channel_for_restore = &self.signals.selected_channel;
         let plugin_styles_applied = &self.plugin_styles_applied;
-        global_tick.update(|n| *n += 1);
+        bump_tick(global_tick);
 
         for event in app_state.nav.take_inbox() {
             match event {

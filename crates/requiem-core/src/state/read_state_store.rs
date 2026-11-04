@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
-use requiem_ui::signal::{Signal, signal};
+use requiem_ui::signal::{KeyedSignal, Signal, signal};
 use requiem_ui::timer::{TimeoutHandle, clear_timeout, set_timeout};
 
 use super::{
@@ -126,6 +126,7 @@ struct Inner {
     any_unread: Signal<bool>,
 
     marker_revisions: RefCell<HashMap<ChannelId, Signal<u64>>>,
+    last_seen: KeyedSignal<ChannelId, ()>,
     viewing: Cell<Option<ChannelId>>,
     at_bottom: Cell<bool>,
     focused: Cell<bool>,
@@ -185,6 +186,7 @@ impl ReadStateStore {
                 marker_version: signal(0),
                 any_unread: signal(false),
                 marker_revisions: RefCell::new(HashMap::new()),
+                last_seen: KeyedSignal::new(),
                 viewing: Cell::new(None),
                 at_bottom: Cell::new(true),
                 focused: Cell::new(true),
@@ -430,6 +432,7 @@ impl ReadStateStore {
                 .map(|list| list.iter().map(|m| m.id.get()).collect::<Vec<u64>>())
         });
         let Some(ids) = loaded else { return };
+        let mut raised = false;
         {
             let mut states = self.inner.states.borrow_mut();
             let rs = states.entry(channel_id).or_default();
@@ -438,6 +441,7 @@ impl ReadStateStore {
             if let Some(newest) = ids.iter().copied().max() {
                 if rs.last_message_id.is_none_or(|last| newest > last) {
                     rs.last_message_id = Some(newest);
+                    raised = true;
                 }
             }
             let ack = rs.ack_message_id.unwrap_or(fallback);
@@ -454,6 +458,9 @@ impl ReadStateStore {
                 rs.unread_count = 0;
                 rs.estimated = false;
             }
+        }
+        if raised {
+            self.inner.last_seen.update_key(&channel_id, |_| {});
         }
         self.publish_channel(channel_id);
         self.bump_markers();
@@ -863,11 +870,23 @@ impl ReadStateStore {
     }
 
     fn raise_last_message(&self, channel_id: ChannelId, last: u64) {
-        let mut states = self.inner.states.borrow_mut();
-        let rs = states.entry(channel_id).or_default();
-        if rs.last_message_id.is_none_or(|known| last > known) {
-            rs.last_message_id = Some(last);
+        let raised = {
+            let mut states = self.inner.states.borrow_mut();
+            let rs = states.entry(channel_id).or_default();
+            let raised = rs.last_message_id.is_none_or(|known| last > known);
+            if raised {
+                rs.last_message_id = Some(last);
+            }
+            raised
+        };
+        if raised {
+            self.inner.last_seen.update_key(&channel_id, |_| {});
         }
+    }
+
+    pub fn last_message_id_watched(&self, channel_id: ChannelId) -> Option<u64> {
+        self.inner.last_seen.watch(&channel_id);
+        self.last_message_id(channel_id)
     }
 
     fn on_connection_open(&self, guilds: &[super::GuildData], ready: &super::wire::ReadyExtras) {
@@ -913,6 +932,7 @@ impl ReadStateStore {
             rs.mention_count = entry.mention_count as u32;
             rs.server_flags = entry.flags as u8;
         }
+        self.inner.last_seen.update(|_| {});
         self.publish_all();
     }
 

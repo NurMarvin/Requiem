@@ -359,6 +359,18 @@ impl ScrollViewWidget {
         self
     }
 
+    pub fn set_chat_position(&mut self, position: ScrollPosition) {
+        let Some(chat) = &mut self.chat else { return };
+        if chat.position == position {
+            return;
+        }
+        chat.position = position;
+        chat.last_max_offset = -1.0;
+        self.wheel = None;
+        self.spring = None;
+        self.sync_carry();
+    }
+
     pub fn with_on_position(mut self, on_position: impl FnMut(&ScrollPosition) + 'static) -> Self {
         if let Some(chat) = &mut self.chat {
             chat.on_position = Some(Box::new(on_position));

@@ -217,6 +217,7 @@ impl Widget for GifButtonIconWidget {
     }
 }
 
+#[derive(Clone)]
 pub struct ChatColors {
     pub text_default: Color,
     pub text_muted: Color,
@@ -240,6 +241,25 @@ impl ChatColors {
 }
 
 const MESSAGE_LINE_HEIGHT: f32 = 22.0;
+
+mod tsx_list;
+
+use crate::ui_tsx::UiAction;
+use requiem_tsx::{HostComponents, StateQueries};
+
+pub fn tsx_queries(queries: StateQueries) -> StateQueries {
+    tsx_list::queries(queries)
+}
+
+pub fn tsx_components(components: HostComponents) -> HostComponents {
+    tsx_list::components(components)
+}
+
+pub fn handle_tsx(action: UiAction) {
+    tsx_list::handle(action);
+}
+
+const TSX_LIST_VERSION: u64 = 1;
 
 mod virtualization {
     use std::cell;
@@ -2440,7 +2460,10 @@ pub fn build(
     http: Option<&HttpClient>,
     #[cfg(feature = "video")] video_ctx: Option<message_embed::VideoContext>,
 ) {
-    let main = div().class(message_list::MAIN_CONTENT);
+    let mut main = div().class(message_list::MAIN_CONTENT);
+    if let Some(channel) = channel.filter(|_| tsx_list::enabled()) {
+        main = main.on_mount(tsx_list::navigation(channel.id));
+    }
     let main_id = tree.mount(parent, main);
 
     let Some(channel) = channel else {
@@ -2452,6 +2475,96 @@ pub fn build(
     };
 
     let _rebuild_timer = RebuildTimer(Instant::now());
+
+    if tsx_list::enabled() {
+        tsx_list::install(tsx_list::ListCtx {
+            state: state.clone(),
+            fonts: fonts.clone(),
+            images: images.clone(),
+            backend: backend.clone(),
+            colors: colors.clone(),
+            profile_popout: profile_popout.clone(),
+            queries: queries.clone(),
+            attachments: attachments.clone(),
+            media_viewer: media_viewer.clone(),
+            measure_cache: measure_cache.clone(),
+            images_ready: images_ready.clone(),
+            message_scroll: message_scroll.clone(),
+            http: http.cloned(),
+            global_tick: images_ready.clone(),
+            #[cfg(feature = "video")]
+            videos: video_ctx.map(|ctx| (ctx.videos.clone(), ctx.fullscreen.clone())),
+        });
+        let key = channel.id.get() ^ 0x5453_5800_0000_0000;
+        let list = if control::retained_available(key, TSX_LIST_VERSION) {
+            Some(Node::reuse(key, TSX_LIST_VERSION))
+        } else {
+            tsx_list::list_node(channel.id).map(|node| node.retained(key, TSX_LIST_VERSION))
+        };
+        if let Some(list) = list {
+            tree.mount(main_id, list);
+            let menu_env = message_menu_env(state, backend, queries, http, images, media_viewer);
+            message_keys::set_env(menu_env.clone());
+            if state.messages.detached.get().contains(&channel.id) {
+                mount_jump_to_present(tree, main_id, channel.id, colors);
+            }
+            if let Some(marker) = state
+                .read_states
+                .new_marker(channel.id)
+                .filter(|marker| marker.count > 0)
+            {
+                mount_new_messages_bar(tree, main_id, state, channel.id, &marker);
+            }
+            tree.mount(main_id, reactions::picker_overlay(&menu_env, images_ready));
+            tree.mount(main_id, hover_tooltip::hover_tooltip_layer());
+            build_composer(
+                tree,
+                main_id,
+                state,
+                &menu_env,
+                channel,
+                images,
+                images_ready,
+                compose_tx,
+                composer_focused,
+                composer_has_text,
+                composer_send_toggle,
+                colors,
+                emoji_picker,
+                attachments,
+                message_scroll,
+                media_viewer,
+                fonts,
+            );
+            if let Some(opened) = profile_popout.open.get() {
+                let _ = profile_popout.overlays.popout_user.get();
+                let _ = images_ready.get();
+                let _ = profile_popout.window_resize_tick.get();
+                let snapshot = state.messages.in_channel(channel.id);
+                if let Some(message) = snapshot.iter().find(|message| message.id == opened) {
+                    let popout_user = profile_popout.overlays.popout_user.peek();
+                    let webhook_author = (message.webhook_id.is_some() && popout_user.is_none())
+                        .then(|| state.users.resolve(&message.author));
+                    mount_profile_popout(
+                        tree,
+                        main_id,
+                        state,
+                        channel,
+                        popout_user.unwrap_or(message.author.id),
+                        webhook_author.as_ref(),
+                        state.users.current.get().as_ref().map(|user| user.id.get()),
+                        profile_popout,
+                        fonts,
+                        images,
+                        backend,
+                        queries,
+                        http,
+                    );
+                }
+            }
+            return;
+        }
+    }
 
     let _ = virtualization::WINDOW_TICK.with(Signal::get);
 

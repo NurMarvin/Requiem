@@ -15,6 +15,7 @@ pub struct UserStore {
     known: Rc<RefCell<HashMap<Id<UserMarker>, Entry>>>,
 
     version: Signal<u64>,
+    watched: KeyedSignal<Id<UserMarker>, ()>,
 
     /// Who you and each user both have as a friend, kept from the profiles that ask for it.
     mutual_friends: KeyedSignal<Id<UserMarker>, Vec<MutualFriend>>,
@@ -51,6 +52,7 @@ impl UserStore {
             current: signal(None),
             known: Rc::new(RefCell::new(HashMap::new())),
             version: signal(0),
+            watched: KeyedSignal::new(),
             mutual_friends: KeyedSignal::new(),
             mutual_friends_tried: Rc::default(),
         }
@@ -92,7 +94,7 @@ impl UserStore {
     }
 
     pub fn observe(&self, user: &User) {
-        let changed = {
+        let (changed, first_sighting) = {
             let mut known = self.known.borrow_mut();
             match known.get_mut(&user.id) {
                 None => {
@@ -103,7 +105,7 @@ impl UserStore {
                             authoritative: false,
                         },
                     );
-                    false
+                    (false, true)
                 }
                 Some(entry) => {
                     let before = entry.user.clone();
@@ -134,21 +136,24 @@ impl UserStore {
                             merged
                         };
                     }
-                    !same_identity(&before, &entry.user)
+                    (!same_identity(&before, &entry.user), false)
                 }
             }
         };
         if changed {
             self.version.update(|v| *v += 1);
         }
+        if changed || first_sighting {
+            self.watched.update_key(&user.id, |_| {});
+        }
     }
 
     fn observe_authoritative(&self, user: &User) {
-        let changed = {
+        let (changed, first_sighting) = {
             let mut known = self.known.borrow_mut();
-            let changed = known
-                .get(&user.id)
-                .is_some_and(|entry| !same_identity(&entry.user, user));
+            let previous = known.get(&user.id);
+            let changed = previous.is_some_and(|entry| !same_identity(&entry.user, user));
+            let first_sighting = previous.is_none();
             known.insert(
                 user.id,
                 Entry {
@@ -156,11 +161,19 @@ impl UserStore {
                     authoritative: true,
                 },
             );
-            changed
+            (changed, first_sighting)
         };
         if changed {
             self.version.update(|v| *v += 1);
         }
+        if changed || first_sighting {
+            self.watched.update_key(&user.id, |_| {});
+        }
+    }
+
+    pub fn get_watched(&self, id: Id<UserMarker>) -> Option<User> {
+        self.watched.watch(&id);
+        self.known.borrow().get(&id).map(|entry| entry.user.clone())
     }
 
     pub fn observe_profile(&self, profile: &ProfileUser) {
@@ -273,6 +286,7 @@ impl Store for UserStore {
         self.mutual_friends.set(HashMap::new());
         self.mutual_friends_tried.borrow_mut().clear();
         self.version.update(|v| *v += 1);
+        self.watched.update(|_| {});
     }
 }
 

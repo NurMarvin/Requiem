@@ -8,6 +8,7 @@ description = "Fluent-based localization whose output is Discord markdown (bold,
 [dependencies]
 fluent-bundle.workspace = true
 fluent-langneg.workspace = true
+fluent-syntax.workspace = true
 log.workspace = true
 unic-langid.workspace = true
 

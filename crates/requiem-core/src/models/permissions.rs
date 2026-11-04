@@ -81,6 +81,24 @@ permission_bits! {
 impl Permissions {
     pub const NONE: Permissions = Permissions(0);
 
+    pub fn named() -> Vec<(String, Permissions)> {
+        Self::NAMED
+            .iter()
+            .map(|(name, bit)| {
+                let mut parts = name.split('_').map(str::to_lowercase);
+                let mut camel = parts.next().unwrap_or_default();
+                for part in parts {
+                    let mut chars = part.chars();
+                    if let Some(first) = chars.next() {
+                        camel.extend(first.to_uppercase());
+                        camel.push_str(chars.as_str());
+                    }
+                }
+                (camel, Permissions(*bit))
+            })
+            .collect()
+    }
+
     pub fn names(self) -> Vec<String> {
         Self::NAMED
             .iter()

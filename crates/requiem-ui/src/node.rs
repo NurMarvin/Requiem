@@ -3,7 +3,7 @@ use crate::widget;
 use std::rc::Rc;
 
 use crate::signal::Signal;
-use crate::widget::Widget;
+use crate::widget::{Widget, WidgetId, WidgetTree};
 use crate::widget::primitives::BoxWidget;
 
 #[derive(Clone)]
@@ -60,7 +60,11 @@ pub struct Node {
     pub retain: Option<Retain>,
 
     pub focus_ring_host: bool,
+
+    pub mount_hook: Option<MountHook>,
 }
+
+pub type MountHook = Rc<dyn Fn(&mut WidgetTree, WidgetId)>;
 
 pub type ContextMenuHandler = Rc<dyn Fn(f32, f32)>;
 
@@ -86,7 +90,13 @@ impl Node {
             context_menu: None,
             retain: None,
             focus_ring_host: false,
+            mount_hook: None,
         }
+    }
+
+    pub fn on_mount(mut self, hook: impl Fn(&mut WidgetTree, WidgetId) + 'static) -> Self {
+        self.mount_hook = Some(Rc::new(hook));
+        self
     }
 
     pub fn retained(mut self, key: u64, version: u64) -> Self {

@@ -60,6 +60,10 @@ pub fn locale_epoch() -> u64 {
     LOCALE_EPOCH.with(|epoch| epoch.peek())
 }
 
+pub fn track_locale() {
+    LOCALE_EPOCH.with(Signal::get);
+}
+
 pub(crate) fn set_current_origin(origin: &'static panic::Location<'static>) {
     CURRENT_ORIGIN.with(|c| c.set(Some(origin)));
 }
