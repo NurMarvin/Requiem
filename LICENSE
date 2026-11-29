@@ -26,6 +26,10 @@ non-transferable, revocable, worldwide, royalty-free license to:
   b. Download, compile, and run the Software for Your own Non-Commercial
      Purposes.
   c. Modify the Software for Your own private Non-Commercial Purposes.
+  d. Fork this repository on GitHub, as GitHub's Terms of Service allow, and
+     let other GitHub users view and fork it through GitHub's own features.
+     A fork remains subject to this license, and this permission extends to
+     nothing beyond what GitHub's features provide.
 
 3. RESTRICTIONS
 
@@ -34,7 +38,8 @@ Except as expressly permitted in section 2, You may not:
   a. Redistribute, publish, sublicense, sell, lease, or otherwise make the
      Software, or any modified version of it, available to third parties in
      source or binary form, on any platform and by any means. This includes
-     public forks, mirrors, re-uploads, releases, and compiled builds.
+     mirrors, re-uploads, releases, and compiled builds. Forking on GitHub
+     as described in section 2d is the only exception.
   b. Use the Software, or any part of it, for any commercial purpose,
      including offering it as a product, service, or hosted offering, or
      including it in a product or service that is sold or monetized.
@@ -53,12 +58,10 @@ The Software includes or depends on third-party components, including those
 in the vendor directory and in Cargo dependencies. Those components remain
 under their own licenses, which are not changed by this license.
 
-5. COMMERCIAL LICENSING AND TAKING OVER THE PROJECT
+5. COMMERCIAL LICENSING
 
-Commercial use, redistribution, and continuing or taking over development of
-the Software are available only under a separate written agreement with the
-Licensor. If You are interested, contact the Licensor through the GitHub
-profile at https://github.com/NurMarvin.
+Commercial use and redistribution beyond what section 2 allows are available
+only under a separate written agreement with the Licensor.
 
 6. TERMINATION
 

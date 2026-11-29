@@ -4,6 +4,8 @@ An unofficial Discord client written in Rust, rendered with Skia.
 
 > **Status: unmaintained.** I stopped working on Requiem when Discord announced its own Rust rewrite. It may not work with the current Discord API, and I won't be fixing it.
 
+> **Continued elsewhere:** the project is being continued at [requiem-client/Requiem](https://github.com/requiem-client/Requiem).
+
 > **Disclaimer:** Requiem is an independent project. It is not affiliated with, endorsed by, or sponsored by Discord. Third-party clients can violate Discord's Terms of Service, and using one is at your own risk.
 
 <p align="center">
@@ -77,6 +79,4 @@ The CLI documents the rest, including assets, plugins and releases, in [`tools/r
 
 ## License
 
-Requiem is source-available, not open source. You may read, build, and modify it for your own private, non-commercial use. You may not redistribute it, publish forks or builds, or use it commercially. See the [LICENSE](LICENSE) file for the full terms.
-
-If you want to pick up or continue the project, or need a commercial license, get in touch with me through my [GitHub profile](https://github.com/NurMarvin) for the terms.
+Requiem is source-available, not open source. You may read, build, and modify it for your own private, non-commercial use. You may fork it on GitHub, but you may not otherwise redistribute it, publish builds, or use it commercially. See the [LICENSE](LICENSE) file for the full terms.
