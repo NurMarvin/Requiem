@@ -1,10 +1,11 @@
+> [!IMPORTANT]
+> **Requiem is being continued at [github.com/requiem-client/Requiem](https://github.com/requiem-client/Requiem).** This repository is the original, and it is no longer maintained.
+
 # Requiem
 
 An unofficial Discord client written in Rust, rendered with Skia.
 
 > **Status: unmaintained.** I stopped working on Requiem when Discord announced its own Rust rewrite. It may not work with the current Discord API, and I won't be fixing it.
-
-> **Continued elsewhere:** the project is being continued at [requiem-client/Requiem](https://github.com/requiem-client/Requiem).
 
 > **Disclaimer:** Requiem is an independent project. It is not affiliated with, endorsed by, or sponsored by Discord. Third-party clients can violate Discord's Terms of Service, and using one is at your own risk.
 
